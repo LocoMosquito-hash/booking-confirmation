@@ -248,7 +248,7 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Final check | 3 min | 10 min | 13 min |
 | Code review and five fixes | 5 min | 15 min | 20 min |
 | Extra: delivery statistics | 2 min | 5 min | 7 min |
-| Extra: reliability demo | 3 min | 10 min | 13 min |
+| Extra: reliability demo | 4 min | 13 min | 17 min |
 | Extra: Docker setup | 3 min | 12 min | 15 min |
 | Commits and clean-clone check | 3 min | 2 min | 5 min |
-| **Running total** | | | **186 min** |
+| **Running total** | | | **190 min** |

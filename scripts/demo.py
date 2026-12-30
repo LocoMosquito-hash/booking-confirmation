@@ -135,6 +135,8 @@ def duplicate_booking() -> None:
     created = stat("totalBookings") - total_before
     step(f"Unique bookings created: {created}")
     check(created == 1, "1 new booking")
+    wait_for_acknowledgement(booking)
+    check_single_inbox_entry(booking)
 
 
 SCENARIOS = {
