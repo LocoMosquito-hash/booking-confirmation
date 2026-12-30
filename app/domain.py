@@ -24,6 +24,35 @@ class Booking(CamelModel):
     acknowledged_at: AwareDatetime | None = None  # None means delivery is pending
 
 
+class DeliveryStats(CamelModel):
+    """Totals over the stored bookings. Attempts count only once they have been saved."""
+
+    total_bookings: int
+    acknowledged: int
+    pending: int
+    pending_after_failure: int
+    total_attempts: int
+    additional_attempts: int  # attempts after the first one of each booking
+    acknowledged_on_first_attempt: int
+    acknowledged_after_retry: int
+
+
+def delivery_stats(bookings: list[Booking]) -> DeliveryStats:
+    acknowledged = [b.attempts for b in bookings if b.acknowledged_at]
+    pending = [b.attempts for b in bookings if not b.acknowledged_at]
+    attempts = acknowledged + pending
+    return DeliveryStats(
+        total_bookings=len(bookings),
+        acknowledged=len(acknowledged),
+        pending=len(pending),
+        pending_after_failure=sum(n > 0 for n in pending),
+        total_attempts=sum(attempts),
+        additional_attempts=sum(max(n - 1, 0) for n in attempts),
+        acknowledged_on_first_attempt=sum(n == 1 for n in acknowledged),
+        acknowledged_after_retry=sum(n > 1 for n in acknowledged),
+    )
+
+
 def generate_code() -> str:
     """Return a random code. Uniqueness is enforced by the repository on insert."""
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))

@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import StringConstraints
 
 from app.delivery import DeliveryService
-from app.domain import CamelModel
+from app.domain import CamelModel, DeliveryStats, delivery_stats
 from app.repository import JsonBookingRepository, ReservationConflict
 
 GUEST_URL = "http://127.0.0.1:3001"
@@ -73,6 +73,10 @@ def create_app(
         except ReservationConflict:
             raise HTTPException(409, "Reservation already belongs to another guest")
         return BookingAccepted(reservation_id=request.reservation_id)
+
+    @app.get("/operations/stats")
+    async def get_stats() -> DeliveryStats:
+        return delivery_stats(await repository.all())
 
     @app.get("/{code}")
     async def get_booking(code: str) -> BookingDetails:

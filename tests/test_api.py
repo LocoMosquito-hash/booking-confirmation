@@ -103,3 +103,36 @@ async def test_reservation_of_another_guest_returns_409(client):
 async def test_invalid_input_returns_422_and_stores_nothing(client, repository, body):
     assert (await client.post("/bookings", json=body)).status_code == 422
     assert await stored_bookings(repository) == []
+
+
+async def test_stats_count_bookings_by_outcome_and_attempts(client, repository):
+    now = datetime.now(UTC)
+    pending_attempts = [0, 0, 1, 2, 30]
+    acknowledged_attempts = [1, 1, 2, 2, 3, 4]
+    for n, attempts in enumerate(pending_attempts + acknowledged_attempts):
+        booking = await repository.create(f"R{n}", "ana@example.com", now)
+        booking.attempts = attempts
+        if n >= len(pending_attempts):
+            booking.acknowledged_at = now
+        await repository.save(booking)
+
+    response = await client.get("/operations/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "totalBookings": 11,
+        "acknowledged": 6,
+        "pending": 5,
+        "pendingAfterFailure": 3,
+        "totalAttempts": 46,
+        "additionalAttempts": 37,
+        "acknowledgedOnFirstAttempt": 2,
+        "acknowledgedAfterRetry": 4,
+    }
+
+
+async def test_stats_are_zero_without_bookings(client):
+    response = await client.get("/operations/stats")
+
+    assert response.status_code == 200
+    assert set(response.json().values()) == {0}

@@ -53,6 +53,10 @@ class JsonBookingRepository:
         async with self._lock:
             return (await asyncio.to_thread(self._read)).get(code)
 
+    async def all(self) -> list[Booking]:
+        async with self._lock:
+            return list((await asyncio.to_thread(self._read)).values())
+
     async def due(self, now: datetime) -> list[Booking]:
         """Return unacknowledged bookings whose next attempt time has arrived."""
         async with self._lock:
