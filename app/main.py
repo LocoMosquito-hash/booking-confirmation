@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from app.delivery import DeliveryService
 from app.domain import CamelModel, DeliveryStats, delivery_stats
 from app.repository import JsonBookingRepository, ReservationConflict
 
-GUEST_URL = "http://127.0.0.1:3001"
+GUEST_URL = os.getenv("GUEST_URL", "http://127.0.0.1:3001")
 GUEST_TIMEOUT_SECONDS = 2
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

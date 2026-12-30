@@ -1,0 +1,23 @@
+# No depends_on: bookings must be accepted, and delivered later, while the guest is down.
+services:
+  booking:
+    build: .
+    command: ["app.main:app", "--port", "3000"]
+    environment:
+      GUEST_URL: http://guest:3001
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - booking-data:/service/data
+
+  guest:
+    build: .
+    command: ["guest.main:app", "--port", "3001"]
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - guest-data:/service/data
+
+volumes:
+  booking-data:
+  guest-data:

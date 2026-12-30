@@ -1,0 +1,7 @@
+# Ignore everything except what pip needs to install the services.
+*
+!pyproject.toml
+!atomic_file.py
+!app/
+!guest/
+**/__pycache__/
