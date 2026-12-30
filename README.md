@@ -7,6 +7,57 @@ never sees the same confirmation twice, even when an acknowledgement is lost.
 - `app/`: the booking service, with its API, JSON storage and background delivery worker
 - `guest/`: the guest simulator, a separate service that keeps the guests' inbox
 
+```mermaid
+flowchart TD
+    C["Booking client"]
+
+    subgraph Booking["Booking service · Port 3000"]
+        API["FastAPI endpoints"]
+        R["Async JSON repository"]
+        W["Background delivery worker"]
+        H["HTTPX client"]
+    end
+
+    subgraph Guest["Guest simulator · Port 3001"]
+        N["Notification endpoint"]
+        D["Deduplication"]
+        I["Persistent inbox"]
+        S["Failure simulation"]
+        N --> D
+        D --> I
+        S --> N
+    end
+
+    C -->|"POST /bookings"| API
+    C -->|"GET /{code}"| API
+    API <--> R
+    R -->|"Due deliveries"| W
+    W --> H
+    H -->|"POST /notifications, retried until acknowledged"| N
+    N -->|"Acknowledgement, only after storing"| H
+    W -->|"Update delivery state"| R
+    R <--> F[("bookings.json")]
+    I <--> G[("inbox.json")]
+```
+
+### Additional and enhanced features
+
+- **Reliability demo**: one command checks four delivery scenarios against the running services.
+- **Docker setup**: one command starts both services, each with its own persistent volume.
+- **Delivery statistics**: `GET /operations/stats` counts pending, acknowledged and retried ones.
+- **Delivery visibility**: booking lookups include the delivery status, and every attempt is logged.
+- **Failure simulation**: any guest can go offline or lose an acknowledgement on demand.
+- **Restart recovery**: pending confirmations survive a restart and are retried automatically.
+- **Persistent deduplication**: the guest's inbox survives a restart, so it still recognizes
+  confirmations it already received.
+- **Idempotent booking creation**: repeating a request reuses the original booking. The same
+  reservation with a different guest returns 409.
+- **Capped retry backoff**: delays grow from 1 to 30 seconds, with no attempt limit.
+- **Concurrent delivery**: up to ten deliveries are attempted at the same time.
+- **Atomic persistence**: an interrupted write never damages bookings or messages already stored.
+- **Automated tests**: they cover normal delivery, concurrent requests, code collisions, lost
+  acknowledgements, connection failures, retry timing and recovery after a restart.
+
 ## HOW TO RUN
 
 Run the services with Docker or directly with Python. Both ways use ports 3000 and 3001, so stop one
@@ -171,6 +222,7 @@ again. To start from scratch, stop both services and delete the `data/` folder, 
 - **ChatGPT**: requirements analysis, design discussion and the project instructions in `CLAUDE.md`.
   It also reviewed the finished code and reported five problems: three bugs (a code that could not
   be looked up, and two acknowledgement checks that were too loose) and two unreliable tests.
+  It later suggested the list of additional and enhanced features in this README.
 - **Claude Code**: project setup, domain module, JSON storage, endpoints, guest simulator, delivery
   worker, delivery statistics and their tests, and the demo script. Checked with pytest, Ruff and
   live runs of both services, including a lost acknowledgement, a frozen guest service and a killed
@@ -198,4 +250,5 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Extra: delivery statistics | 2 min | 5 min | 7 min |
 | Extra: reliability demo | 3 min | 10 min | 13 min |
 | Extra: Docker setup | 3 min | 12 min | 15 min |
-| **Running total** | | | **181 min** |
+| Commits and clean-clone check | 3 min | 2 min | 5 min |
+| **Running total** | | | **186 min** |
