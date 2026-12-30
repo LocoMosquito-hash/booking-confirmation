@@ -236,8 +236,8 @@ again. To start from scratch, stop both services and delete the `data/` folder, 
 
 ## TIME SPENT
 
-Claude Code's working time comes from the system clock, except where marked as an estimate. Review
-time is an estimate of the time spent reading the conversation and the changes.
+The work was completed across several sessions, with breaks in between. The figures below reflect cumulative working time, excluding personal breaks, which explains the longer time span between Git commits.
+Claude Code's execution time was measured using the system clock, except where marked as an estimate. My review time includes reading and evaluating generated code, running tests, providing feedback and refining prompts.
 
 | Activity | Claude Code | Review | Total |
 |---|---|---|---|
