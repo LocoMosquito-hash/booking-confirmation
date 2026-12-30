@@ -9,6 +9,27 @@ never sees the same confirmation twice, even when an acknowledgement is lost.
 
 ## HOW TO RUN
 
+Run the services with Docker or directly with Python. Both ways use ports 3000 and 3001, so stop one
+before starting the other.
+
+### With Docker
+
+Requires Docker with Compose. This builds and starts both services:
+
+```bash
+docker compose up --build -d
+docker compose logs -f booking   # delivery attempts, Ctrl+C to stop watching
+```
+
+All the `curl` commands below work the same way, including the lost acknowledgement. To see a
+delivery wait for a guest that is really down, run `docker compose stop guest`, submit a booking,
+then run `docker compose start guest`.
+
+Each service keeps its data in its own named volume. `docker compose down` removes the containers
+but keeps the data. `docker compose down -v` also deletes all bookings and inbox messages.
+
+### With Python
+
 Requires Python 3.12 or later.
 
 ```bash
@@ -40,19 +61,40 @@ The response leaves the code out on purpose: the guest receives it in their inbo
 Then retrieve the booking with `curl localhost:3000/<code>`.
 Interactive API docs are at <http://localhost:3000/docs>.
 
+`curl localhost:3000/operations/stats` shows delivery totals: how many bookings are pending or
+acknowledged, how many pending ones have already failed, and how many attempts were needed.
+
 Start the guest simulator, also with a single worker:
 
 ```bash
 python -m uvicorn guest.main:app --port 3001
 ```
 
+The booking service looks for the simulator at `http://127.0.0.1:3001`. Set the `GUEST_URL`
+environment variable to use another address, as `compose.yaml` does.
+
 - `curl localhost:3001/inbox` shows every message the simulated guests have received.
 - `PUT /simulation` sets how one guest behaves: `online` (the default), `offline`, or
   `lose_ack_once`, which stores the next message but loses its acknowledgement.
 
+### Reliability demo
+
+With both services running, check four scenarios in a few seconds: normal delivery, an offline
+guest, a lost acknowledgement and a duplicate booking.
+
+```bash
+python scripts/demo.py
+```
+
+It uses only the HTTP endpoints, with new guests and reservations on every run, and exits with a
+nonzero status if a scenario fails. Run it without other bookings in progress, because it compares
+the totals in `/operations/stats`. Its bookings and messages stay in the stored data. It also works
+with the services in Docker, but the script itself needs the Python setup above.
+
 ### Reproduce a lost acknowledgement
 
-With both services running, tell the guest to lose its next acknowledgement, then book:
+To see that scenario step by step, with both services running, tell the guest to lose its next
+acknowledgement, then book:
 
 ```bash
 curl -X PUT localhost:3001/simulation \
@@ -73,7 +115,8 @@ Delivery of 'R200', attempt 2: acknowledged
 ```
 
 To repeat the demo, use a new `reservationId`: a reservation that already exists is not delivered
-again. To start from scratch, stop both services and delete the `data/` folder.
+again. To start from scratch, stop both services and delete the `data/` folder, or run
+`docker compose down -v` with Docker.
 
 ## ASSUMPTIONS
 
@@ -101,6 +144,9 @@ again. To start from scratch, stop both services and delete the `data/` folder.
   file ends this guarantee.
 - Each booking and its delivery state are saved together in one JSON file, which is replaced
   atomically. Pending deliveries are therefore still there after a restart.
+- `GET /operations/stats` is calculated from the stored bookings on each request. It counts saved
+  attempts only, so an attempt interrupted by a crash or a failed save is missing from the totals.
+  `additionalAttempts` counts every attempt after the first one of each booking.
 - One server process owns the file. The lock that prevents lost updates and duplicate codes does
   not work across processes.
 
@@ -112,7 +158,11 @@ again. To start from scratch, stop both services and delete the `data/` folder.
   can delay new deliveries by a 2-second timeout, or longer if more than 10 hang at once.
 - Hiding codes from access logs: `GET /{code}` puts the code in the URL, which the server logs.
 - Saved simulation modes: restarting the guest simulator sets every guest back to `online`.
-- Authentication: anyone who has a code can read that booking.
+- Authentication: anyone who has a code can read that booking, and anyone who can reach the service
+  can read the delivery totals. They contain no codes, reservations or guests.
+- Statistics over time: the totals describe the current state only, with no history or rates.
+- Locked dependency versions: `pyproject.toml` sets minimum versions, so a later install or image
+  build can pick up newer releases.
 - Storage for large volumes: every operation reads the whole file. A database would replace it.
 - Automatic repair of a corrupt data file: the service reports an error and leaves the file as is.
 
@@ -122,8 +172,11 @@ again. To start from scratch, stop both services and delete the `data/` folder.
   It also reviewed the finished code and reported five problems: three bugs (a code that could not
   be looked up, and two acknowledgement checks that were too loose) and two unreliable tests.
 - **Claude Code**: project setup, domain module, JSON storage, endpoints, guest simulator, delivery
-  worker and their tests. Checked with pytest, Ruff and live runs of both services, including a lost
-  acknowledgement, a frozen guest service and a killed booking service.
+  worker, delivery statistics and their tests, and the demo script. Checked with pytest, Ruff and
+  live runs of both services, including a lost acknowledgement, a frozen guest service and a killed
+  booking service. The demo was also run against deliberately broken copies to confirm it fails.
+  Wrote the Docker setup with the Docker Skills plugin, and checked in real containers a lost
+  acknowledgement, a stopped guest, a restart with a pending delivery and recreated containers.
   Also followed this README from a clean clone, and confirmed that the tests fail when bugs are
   added on purpose. Reproduced each problem from the ChatGPT review before fixing it.
 
@@ -142,4 +195,7 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Step 5: delivery and retries | 2 min | 15 min | 17 min |
 | Final check | 3 min | 10 min | 13 min |
 | Code review and five fixes | 5 min | 15 min | 20 min |
-| **Running total** | | | **146 min** |
+| Extra: delivery statistics | 2 min | 5 min | 7 min |
+| Extra: reliability demo | 3 min | 10 min | 13 min |
+| Extra: Docker setup | 3 min | 12 min | 15 min |
+| **Running total** | | | **181 min** |
