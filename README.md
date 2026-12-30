@@ -57,6 +57,7 @@ flowchart TD
 - **Atomic persistence**: an interrupted write never damages bookings or messages already stored.
 - **Automated tests**: they cover normal delivery, concurrent requests, code collisions, lost
   acknowledgements, connection failures, retry timing and recovery after a restart.
+- **Continuous integration**: GitHub Actions runs the tests and Ruff on every push.
 
 ## HOW TO RUN
 
@@ -229,6 +230,7 @@ again. To start from scratch, stop both services and delete the `data/` folder, 
   booking service. The demo was also run against deliberately broken copies to confirm it fails.
   Wrote the Docker setup with the Docker Skills plugin, and checked in real containers a lost
   acknowledgement, a stopped guest, a restart with a pending delivery and recreated containers.
+  Wrote the GitHub Actions workflow and ran its steps locally.
   Also followed this README from a clean clone, and confirmed that the tests fail when bugs are
   added on purpose. Reproduced each problem from the ChatGPT review before fixing it.
 
@@ -251,4 +253,5 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Extra: reliability demo | 4 min | 13 min | 17 min |
 | Extra: Docker setup | 3 min | 12 min | 15 min |
 | Commits and clean-clone check | 3 min | 2 min | 5 min |
-| **Running total** | | | **190 min** |
+| Extra: CI workflow | 2 min | 3 min | 5 min |
+| **Running total** | | | **195 min** |
