@@ -9,10 +9,12 @@ CODE_LENGTH = 5
 MAX_RETRY_DELAY_SECONDS = 30
 
 
-class Booking(BaseModel):
-    """A booking and its delivery state, kept in one record so both are saved atomically."""
-
+class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class Booking(CamelModel):
+    """A booking and its delivery state, kept in one record so both are saved atomically."""
 
     reservation_id: str
     guest: str

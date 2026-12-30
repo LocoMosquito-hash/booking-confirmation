@@ -1,18 +1,22 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
-from pydantic.alias_generators import to_camel
+from pydantic import StringConstraints
 
+from app.delivery import DeliveryService
+from app.domain import CamelModel
 from app.repository import JsonBookingRepository, ReservationConflict
 
+GUEST_URL = "http://127.0.0.1:3001"
+GUEST_TIMEOUT_SECONDS = 2
+
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
-
-class CamelModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
 class BookingRequest(CamelModel):
@@ -33,8 +37,28 @@ class BookingDetails(CamelModel):
     delivery_status: Literal["pending", "acknowledged"]
 
 
-def create_app(repository: JsonBookingRepository) -> FastAPI:
-    app = FastAPI(title="Booking Confirmation Delivery")
+def create_app(
+    repository: JsonBookingRepository,
+    guest_transport: httpx.AsyncBaseTransport | None = None,
+) -> FastAPI:
+    """Build the service. Tests pass a transport to reach a guest without a network."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # trust_env=False: never route guest messages through a proxy from the environment.
+        async with httpx.AsyncClient(
+            base_url=GUEST_URL,
+            timeout=GUEST_TIMEOUT_SECONDS,
+            transport=guest_transport,
+            trust_env=False,
+        ) as http:
+            worker = asyncio.create_task(DeliveryService(repository, http).run())
+            yield
+            # Safe mid-delivery: anything not saved as acknowledged is retried on startup.
+            worker.cancel()
+            await asyncio.wait([worker])
+
+    app = FastAPI(title="Booking Confirmation Delivery", lifespan=lifespan)
 
     @app.post("/bookings", status_code=202)
     async def create_booking(request: BookingRequest) -> BookingAccepted:
@@ -59,5 +83,8 @@ def create_app(repository: JsonBookingRepository) -> FastAPI:
 
     return app
 
+
+logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 app = create_app(JsonBookingRepository(Path("data/bookings.json")))
