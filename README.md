@@ -1,7 +1,8 @@
 # Booking Confirmation Delivery
 
 Work in progress. So far: project setup, the booking record, code generation, retry timing,
-JSON storage and the booking endpoints. Confirmations are not delivered yet.
+JSON storage, the booking endpoints and the guest simulator. The two services are not connected
+yet.
 
 ## HOW TO RUN
 
@@ -33,6 +34,22 @@ The response leaves the code out on purpose. Until delivery is built, read it fr
 `data/bookings.json`, then retrieve the booking with `curl localhost:3000/<code>`.
 Interactive API docs are at <http://localhost:3000/docs>.
 
+Start the guest simulator in its own terminal, also with a single worker:
+
+```bash
+python -m uvicorn guest.main:app --port 3001
+```
+
+- `curl localhost:3001/inbox` shows every message the simulated guests have received.
+- `PUT /simulation` sets how one guest behaves: `online` (the default), `offline`, or
+  `lose_ack_once`, which stores the next message but loses its acknowledgement.
+
+```bash
+curl -X PUT localhost:3001/simulation \
+  -H 'content-type: application/json' \
+  -d '{"guest": "ana@example.com", "mode": "lose_ack_once"}'
+```
+
 ## ASSUMPTIONS
 
 - Codes use lowercase letters and digits (36^5, about 60 million combinations).
@@ -44,6 +61,12 @@ Interactive API docs are at <http://localhost:3000/docs>.
 - `GET /{code}` works before the guest acknowledges, and its `deliveryStatus` field shows
   `pending` or `acknowledged`. Unknown codes return 404.
 - Failed deliveries are retried after 1, 2, 4, 8, 16, then every 30 seconds, with no attempt limit.
+- The delivery channel is a simulated webhook: `POST /notifications` on the guest simulator. The
+  acknowledgement is its response, which must repeat the confirmation code.
+- A guest has received a confirmation once it is in their inbox. The same confirmation may be sent
+  more than once, but the guest stores each code only once and acknowledges every copy.
+- The inbox is saved to a file, so duplicates are still recognized after a restart. Deleting that
+  file ends this guarantee.
 - Each booking and its delivery state are saved together in one JSON file, which is replaced
   atomically. Pending deliveries are therefore still there after a restart.
 - One server process owns the file. The lock that prevents lost updates and duplicate codes does
@@ -51,6 +74,7 @@ Interactive API docs are at <http://localhost:3000/docs>.
 
 ## NOT BUILT
 
+- Saved simulation modes: restarting the guest simulator sets every guest back to `online`.
 - Authentication: anyone who has a code can read that booking.
 - Storage for large volumes: every operation reads the whole file. A database would replace it.
 - Automatic repair of a corrupt data file: the service reports an error and leaves the file as is.
@@ -58,8 +82,8 @@ Interactive API docs are at <http://localhost:3000/docs>.
 ## AI LOG
 
 - **ChatGPT**: requirements analysis, design discussion and the project instructions in `CLAUDE.md`.
-- **Claude Code**: project setup, domain module, JSON storage, endpoints and their tests. Checked
-  with pytest, Ruff and requests to a running server.
+- **Claude Code**: project setup, domain module, JSON storage, endpoints, guest simulator and their
+  tests. Checked with pytest, Ruff and requests to running servers.
 
 ## TIME SPENT
 
@@ -72,4 +96,5 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Step 1: setup and domain | 5 min (estimate) | 10 min | 15 min |
 | Step 2: JSON storage | 2 min | 15 min | 17 min |
 | Step 3: endpoints | 2 min | 10 min | 12 min |
-| **Running total** | | | **84 min** |
+| Step 4: guest simulator | 2 min | 10 min | 12 min |
+| **Running total** | | | **96 min** |

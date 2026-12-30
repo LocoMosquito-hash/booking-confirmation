@@ -1,11 +1,11 @@
 import asyncio
-import os
 from datetime import datetime
 from pathlib import Path
 
 from pydantic import TypeAdapter
 
 from app.domain import Booking, generate_code
+from atomic_file import write_atomic
 
 BOOKINGS = TypeAdapter(dict[str, Booking])
 
@@ -77,11 +77,4 @@ class JsonBookingRepository:
             return {}
 
     def _write(self, bookings: dict[str, Booking]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        # Same directory as the target, because os.replace is only atomic within a filesystem.
-        temporary = self._path.with_suffix(".tmp")
-        with temporary.open("wb") as file:
-            file.write(BOOKINGS.dump_json(bookings, by_alias=True, indent=2))
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temporary, self._path)
+        write_atomic(self._path, BOOKINGS.dump_json(bookings, by_alias=True, indent=2))

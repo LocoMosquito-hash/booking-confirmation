@@ -96,7 +96,7 @@ async def test_failed_write_keeps_the_previous_data(repository, monkeypatch):
         raise OSError("disk error")
 
     with monkeypatch.context() as patch:
-        patch.setattr("app.repository.os.replace", fail)
+        patch.setattr("atomic_file.os.replace", fail)
         with pytest.raises(OSError):
             await repository.create("R2", "ben@example.com", NOW)
 

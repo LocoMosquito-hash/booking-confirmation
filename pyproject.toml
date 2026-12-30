@@ -22,7 +22,8 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["app"]
+packages = ["app", "guest"]
+py-modules = ["atomic_file"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
