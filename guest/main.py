@@ -34,6 +34,10 @@ class Simulation(CamelModel):
 MESSAGES = TypeAdapter(dict[str, Notification])
 
 
+class CodeConflict(Exception):
+    """The confirmation code already belongs to a different message."""
+
+
 class Inbox:
     """Messages the guest has seen, keyed by confirmation code and kept across restarts."""
 
@@ -42,13 +46,17 @@ class Inbox:
         self._lock = asyncio.Lock()
 
     async def receive(self, message: Notification) -> None:
-        """Add the message unless its code is already in the inbox."""
+        """Add the message, or do nothing if this exact message was already received."""
         async with self._lock:
             messages = await asyncio.to_thread(self._read)
-            if message.confirmation_code not in messages:
-                messages[message.confirmation_code] = message
-                data = MESSAGES.dump_json(messages, by_alias=True, indent=2)
-                await asyncio.to_thread(write_atomic, self._path, data)
+            existing = messages.get(message.confirmation_code)
+            if existing == message:
+                return
+            if existing is not None:
+                raise CodeConflict(message.confirmation_code)
+            messages[message.confirmation_code] = message
+            data = MESSAGES.dump_json(messages, by_alias=True, indent=2)
+            await asyncio.to_thread(write_atomic, self._path, data)
 
     async def messages(self) -> list[Notification]:
         async with self._lock:
@@ -70,7 +78,10 @@ def create_app(inbox: Inbox) -> FastAPI:
         if modes.get(message.guest) == "offline":
             raise HTTPException(503, "Simulated: guest is offline")
         # Store before acknowledging: an ACK promises the guest has the message.
-        await inbox.receive(message)
+        try:
+            await inbox.receive(message)
+        except CodeConflict:
+            raise HTTPException(409, "Code already belongs to a different message")
         if modes.get(message.guest) == "lose_ack_once":
             del modes[message.guest]
             raise HTTPException(504, "Simulated: acknowledgement lost")

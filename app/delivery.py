@@ -2,9 +2,9 @@ import asyncio
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 
 import httpx
+from pydantic import StrictBool
 
 from app.domain import Booking, CamelModel, retry_delay
 from app.repository import JsonBookingRepository
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class Acknowledgement(CamelModel):
-    acknowledged: Literal[True]
+    acknowledged: StrictBool  # Literal[True] would also accept the number 1
     confirmation_code: str
 
 
@@ -101,6 +101,8 @@ class DeliveryService:
             return type(error).__name__
         except ValueError:
             return "invalid acknowledgement"
+        if not ack.acknowledged:
+            return "negative acknowledgement"
         if ack.confirmation_code != booking.confirmation_code:
             return "acknowledgement for another code"
         return None

@@ -25,7 +25,11 @@ async def stored_bookings(repository):
     return await repository.due(datetime.now(UTC))
 
 
-async def test_post_stores_the_booking_without_revealing_the_code(client, repository):
+async def test_post_stores_the_booking_without_revealing_the_code(
+    client, repository, monkeypatch
+):
+    # Fixed, because a random code could match response text, like "accep" in "accepted".
+    monkeypatch.setattr("app.repository.generate_code", lambda: "z9z9z")
     response = await client.post("/bookings", json=BOOKING)
 
     [booking] = await stored_bookings(repository)
@@ -48,6 +52,18 @@ async def test_get_returns_the_booking_before_and_after_acknowledgement(
     assert pending.status_code == 200
     assert pending.json() == BOOKING | {"deliveryStatus": "pending"}
     assert acknowledged.json() == BOOKING | {"deliveryStatus": "acknowledged"}
+
+
+async def test_code_matching_a_default_docs_path_returns_the_booking(
+    client, monkeypatch
+):
+    monkeypatch.setattr("app.repository.generate_code", lambda: "redoc")
+    await client.post("/bookings", json=BOOKING)
+
+    response = await client.get("/redoc")
+
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == BOOKING | {"deliveryStatus": "pending"}
 
 
 async def test_unknown_code_returns_404(client):

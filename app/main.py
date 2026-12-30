@@ -58,7 +58,11 @@ def create_app(
             worker.cancel()
             await asyncio.wait([worker])
 
-    app = FastAPI(title="Booking Confirmation Delivery", lifespan=lifespan)
+    app = FastAPI(
+        title="Booking Confirmation Delivery",
+        lifespan=lifespan,
+        redoc_url=None,  # "/redoc" would hide the booking whose code is "redoc"
+    )
 
     @app.post("/bookings", status_code=202)
     async def create_booking(request: BookingRequest) -> BookingAccepted:

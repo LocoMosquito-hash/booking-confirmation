@@ -19,6 +19,9 @@ python -m pytest -q
 python -m ruff check .
 ```
 
+Each service runs in its own terminal. In every new terminal, run `source .venv/bin/activate`
+first.
+
 Start the booking service, with a single worker:
 
 ```bash
@@ -37,7 +40,7 @@ The response leaves the code out on purpose: the guest receives it in their inbo
 Then retrieve the booking with `curl localhost:3000/<code>`.
 Interactive API docs are at <http://localhost:3000/docs>.
 
-Start the guest simulator in its own terminal, also with a single worker:
+Start the guest simulator, also with a single worker:
 
 ```bash
 python -m uvicorn guest.main:app --port 3001
@@ -69,6 +72,9 @@ Delivery of 'R200', attempt 1: failed (HTTP 504), retrying in 1s
 Delivery of 'R200', attempt 2: acknowledged
 ```
 
+To repeat the demo, use a new `reservationId`: a reservation that already exists is not delivered
+again. To start from scratch, stop both services and delete the `data/` folder.
+
 ## ASSUMPTIONS
 
 - Codes use lowercase letters and digits (36^5, about 60 million combinations).
@@ -88,6 +94,9 @@ Delivery of 'R200', attempt 2: acknowledged
   acknowledgement is its response, which must repeat the confirmation code.
 - A guest has received a confirmation once it is in their inbox. The same confirmation may be sent
   more than once, but the guest stores each code only once and acknowledges every copy.
+- If a code arrives with a different reservation or guest, the simulator answers 409 instead of
+  acknowledging it. This should only happen if `data/bookings.json` is deleted without the inbox.
+  The delivery then stays pending and keeps failing in the log, because its code never changes.
 - The inbox is saved to a file, so duplicates are still recognized after a restart. Deleting that
   file ends this guarantee.
 - Each booking and its delivery state are saved together in one JSON file, which is replaced
@@ -110,9 +119,13 @@ Delivery of 'R200', attempt 2: acknowledged
 ## AI LOG
 
 - **ChatGPT**: requirements analysis, design discussion and the project instructions in `CLAUDE.md`.
+  It also reviewed the finished code and reported five problems: three bugs (a code that could not
+  be looked up, and two acknowledgement checks that were too loose) and two unreliable tests.
 - **Claude Code**: project setup, domain module, JSON storage, endpoints, guest simulator, delivery
   worker and their tests. Checked with pytest, Ruff and live runs of both services, including a lost
   acknowledgement, a frozen guest service and a killed booking service.
+  Also followed this README from a clean clone, and confirmed that the tests fail when bugs are
+  added on purpose. Reproduced each problem from the ChatGPT review before fixing it.
 
 ## TIME SPENT
 
@@ -127,4 +140,6 @@ time is an estimate of the time spent reading the conversation and the changes.
 | Step 3: endpoints | 2 min | 10 min | 12 min |
 | Step 4: guest simulator | 2 min | 10 min | 12 min |
 | Step 5: delivery and retries | 2 min | 15 min | 17 min |
-| **Running total** | | | **113 min** |
+| Final check | 3 min | 10 min | 13 min |
+| Code review and five fixes | 5 min | 15 min | 20 min |
+| **Running total** | | | **146 min** |

@@ -84,6 +84,21 @@ async def test_duplicate_is_still_recognized_after_a_restart(client, path):
         assert (await restarted.get("/inbox")).json() == [MESSAGE]
 
 
+@pytest.mark.parametrize(
+    "difference", [{"reservationId": "R999"}, {"guest": "ben@example.com"}]
+)
+async def test_reused_code_for_a_different_message_is_not_acknowledged(
+    client, difference
+):
+    await client.post("/notifications", json=MESSAGE)
+
+    response = await client.post("/notifications", json=MESSAGE | difference)
+
+    assert response.status_code == 409
+    assert "acknowledged" not in response.json()
+    assert (await client.get("/inbox")).json() == [MESSAGE]
+
+
 async def test_invalid_message_is_rejected_and_not_stored(client):
     invalid = MESSAGE | {"confirmationCode": "too-long"}
 

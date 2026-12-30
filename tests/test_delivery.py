@@ -158,6 +158,7 @@ def fail(error):
     [
         reply(200, json={"acknowledged": True, "confirmationCode": "wrong"}),
         reply(200, json={"acknowledged": False, "confirmationCode": "aaaaa"}),
+        reply(200, json={"acknowledged": 1, "confirmationCode": "aaaaa"}),
         reply(200, json={"acknowledged": True}),
         reply(200, text="OK"),
         reply(200),
@@ -234,7 +235,8 @@ async def test_running_app_delivers_old_and_new_bookings_and_survives_errors(
     repository, guest, monkeypatch
 ):
     monkeypatch.setattr("app.delivery.POLL_SECONDS", 0.01)
-    await repository.create("R1", "ana@example.com", START)
+    # The running app uses the real clock, so START might not be due yet.
+    await repository.create("R1", "ana@example.com", datetime.now(UTC))
     read_due = repository.due
     failures = iter([OSError("disk error")])
 
